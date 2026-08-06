@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "plugins": [
+    {
+      "id": "cpa-adapter",
+      "name": "cpa-adapter",
+      "description": "CLIProxyAPI gateway adapter plugin: DeepSeek reasoning_content fallback for tool-call turns, and Codex MultiAgentV2 agent_message -> standard user message for third-party Responses providers. RequestNormalizer, zero-interceptor.",
+      "author": "john-walks-slow",
+      "repository": "https://github.com/john-walks-slow/cpa-adapter",
+      "homepage": "https://github.com/john-walks-slow/cpa-adapter",
+      "license": "MIT",
+      "logo": "logo.png",
+      "tags": ["adapter", "deepseek", "codex", "compatibility"]
+    }
+  ]
+}

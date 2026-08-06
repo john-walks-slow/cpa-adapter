@@ -1,0 +1,17 @@
+plugins:
+  enabled: true
+  dir: "plugins"
+  configs:
+    cpa-adapter:
+      enabled: true
+      reasoning_content:
+        enabled: true
+        models: ["deepseek*"]              # glob 匹配上游模型名；空=不启用
+        to_formats: ["openai"]             # 仅在翻译为 openai chat 时生效
+        fallback: "[reasoning unavailable]"
+        reuse_latest_reasoning: true
+      agent_message:
+        enabled: true
+        models: ["deepseek*"]              # 第三方 Responses provider
+        to_formats: ["openai-response"]
+        exclude_models: ["gpt-*"]         # 排除 OpenAI 原生 endpoint，避免破坏 V2 加密通信

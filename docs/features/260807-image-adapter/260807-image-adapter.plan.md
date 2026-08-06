@@ -71,7 +71,7 @@ type adapter interface {
 ### Apply 流程
 
 1. 按 ToFormat 选择图像遍历器（chat / responses / claude）
-2. 遍历所有图像 part，收集位置 + 图像内容（`imageRef{path, kind, src}`）
+2. 遍历所有图像 part，收集位置（`imageRef{path, kind}`）
 3. strip 模式：全部替换为占位文本（`placeholder`，空则用默认）
 4. 至少一条改动才写回 body；已是文本不重复处理（幂等）
 
@@ -80,8 +80,8 @@ type adapter interface {
 图像 part 的识别与定位抽象成可复用的遍历/收集结构：
 
 - `isImagePart(gjson.Result) bool`：图像识别（type 名 + 字段存在性双判）
-- `collectImageParts(body, toFormat) []imageRef`：按协议分发遍历，返回 sjson path + 替换 part 形状（`imageTextOpenAI`/`imageTextResponses`）+ 图像引用（data URL / https URL）
-- 下期 describe 只在识别到图像时加"调视觉模型"一步，替换为描述文本，不重写遍历层
+- `collectImageParts(body, toFormat) []imageRef`：按协议分发遍历，返回 sjson path + 替换 part 形状（`imageTextOpenAI`/`imageTextResponses`）
+- 下期 describe 只在识别到图像时加"调视觉模型"一步，届时再补图像引用（data URL / https URL）提取，替换为描述文本，不重写遍历层
 
 ## 配置字段（ConfigField 声明）
 

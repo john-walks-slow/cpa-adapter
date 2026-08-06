@@ -346,3 +346,103 @@ func TestImageMessage_DoesNotClobberAdjacentText(t *testing.T) {
 		t.Error("adjacent text parts should be preserved")
 	}
 }
+
+func TestImageMessage_ClaudeDocumentNotStripped(t *testing.T) {
+	// A claude `document` block carries source.type base64/url (e.g.
+	// application/pdf). It is not an image and must pass through unchanged.
+	body := `{"model":"deepseek-v4-flash","messages":[
+		{"role":"user","content":[
+			{"type":"text","text":"here is the pdf"},
+			{"type":"document","source":{"type":"base64","media_type":"application/pdf","data":"JVBERi0xLjQK"}}
+		]}
+	]}`
+	out, changed, err := imageMessageAdapter{}.Apply(imReq(body, "deepseek-v4-flash", "claude"), defaultCfg())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if changed {
+		t.Error("claude document block should not be stripped as an image")
+	}
+	if string(out) != body {
+		t.Error("body should be unchanged for document blocks")
+	}
+}
+
+func TestImageMessage_MultipleImagesInContent(t *testing.T) {
+	// Multiple image parts in one content array, two of them adjacent: each is
+	// replaced via its own sjson path and the text parts survive.
+	body := `{"model":"deepseek-v4-flash","messages":[
+		{"role":"user","content":[
+			{"type":"text","text":"before"},
+			{"type":"image_url","image_url":{"url":"https://x/a.png"}},
+			{"type":"image_url","image_url":{"url":"https://x/b.png"}},
+			{"type":"text","text":"middle"},
+			{"type":"image_url","image_url":{"url":"https://x/c.png"}},
+			{"type":"text","text":"after"}
+		]}
+	]}`
+	out, changed, err := imageMessageAdapter{}.Apply(imReq(body, "deepseek-v4-flash", "openai"), defaultCfg())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !changed {
+		t.Fatal("expected change")
+	}
+	content := gjson.GetBytes(out, "messages.0.content")
+	parts := content.Array()
+	if len(parts) != 6 {
+		t.Fatalf("content should keep 6 parts, got %d", len(parts))
+	}
+	for i, want := range []string{"before", imPlaceholder(), imPlaceholder(), "middle", imPlaceholder(), "after"} {
+		if got := parts[i].Get("text").String(); got != want {
+			t.Errorf("part %d text = %q, want %q", i, got, want)
+		}
+	}
+}
+
+func TestImageMessage_ResponsesMultiplePositions(t *testing.T) {
+	// Image parts in several independent input[] positions (message content,
+	// top-level input_image, another message) are each replaced.
+	body := `{"model":"deepseek-v4-flash","input":[
+		{"type":"message","role":"user","content":[
+			{"type":"input_text","text":"look"},
+			{"type":"input_image","image_url":"https://x/y.png"}
+		]},
+		{"type":"input_image","image_url":"https://x/top.png"},
+		{"type":"message","role":"user","content":[
+			{"type":"input_image","image_url":"https://x/z.png"},
+			{"type":"input_text","text":"done"}
+		]}
+	]}`
+	out, changed, err := imageMessageAdapter{}.Apply(imReq(body, "deepseek-v4-flash", "openai-response"), defaultCfg())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !changed {
+		t.Fatal("expected change")
+	}
+	for _, path := range []string{"input.0.content.1.text", "input.1.text", "input.2.content.0.text"} {
+		if got := gjson.GetBytes(out, path).String(); got != imPlaceholder() {
+			t.Errorf("%s = %q, want placeholder", path, got)
+		}
+	}
+}
+
+func TestImageMessage_ResponsesToolResultStringOutput(t *testing.T) {
+	// OpenAI Responses spec: function_call_output.output is a string (not an
+	// array). A string output must be left untouched, not parsed as an image
+	// container.
+	body := `{"model":"deepseek-v4-flash","input":[
+		{"type":"function_call_output","call_id":"call_1","output":"{\"url\":\"https://x/y.png\"}"}
+	]}`
+	out, changed, err := imageMessageAdapter{}.Apply(imReq(body, "deepseek-v4-flash", "openai-response"), defaultCfg())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if changed {
+		t.Error("string function_call_output.output should not be treated as an image container")
+	}
+	if string(out) != body {
+		t.Error("body should be unchanged for string output")
+	}
+}

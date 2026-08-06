@@ -50,4 +50,4 @@ make vet
 - **顺序执行**：registry 先 reasoning_content → agent_message → image_message；每个 adapter 的输出喂给下一个。
 - **保守默认**：`reasoning_content.models=["deepseek*"]`，`agent_message.exclude_models=["gpt-*"]`，`image_message.models=["deepseek*"]` + `exclude_models=["gpt-*","claude-*","gemini-*"]`。
 - **复用最近 reasoning**：与 host 的 kimi executor fallback 一致。
-- **图像遍历可复用**：`adapter/image_message.go` 的 `collectImageParts` 抽象为按 ToFormat 的遍历/收集结构（`imageRef{path,kind,src}`），describe 模式只换"写入的文本"，不重写遍历层。
+- **图像遍历可复用**：`adapter/image_message.go` 的 `collectImageParts` 抽象为按 ToFormat 的遍历/收集结构（`imageRef{path,kind}`），strip 模式只写占位文本；describe 模式届时再补图像内容提取，不重写遍历层。

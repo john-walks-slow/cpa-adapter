@@ -23,7 +23,7 @@ func pluginRegistration() registration {
 		SchemaVersion: pluginabi.SchemaVersion,
 		Metadata: pluginapi.Metadata{
 			Name:             "cpa-adapter",
-			Version:          "0.1.0",
+			Version:          "0.2.0",
 			Author:           "john-walks-slow",
 			GitHubRepository: "https://github.com/john-walks-slow/cpa-adapter",
 			ConfigFields: []pluginapi.ConfigField{

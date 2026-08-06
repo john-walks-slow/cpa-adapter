@@ -81,12 +81,12 @@ const (
 )
 
 // imageRef is one located image part. path is the sjson path to write; kind
-// selects the replacement part shape; src carries the image URL/data URL for
-// the upcoming describe mode (unused by strip).
+// selects the replacement part shape. strip mode only needs path+kind; the
+// upcoming describe mode will add image-content extraction when it actually
+// has to send the image to a vision model.
 type imageRef struct {
 	path string
 	kind imageTextKind
-	src  string
 }
 
 // collectImageParts locates every image part in a translated provider payload,
@@ -107,17 +107,25 @@ func collectImageParts(body []byte, toFormat string) []imageRef {
 // isImagePart reports whether a content part carries an image payload.
 // Mirrors the host's isOpenAIImageToolResultPart double-check: a type name in
 // {image, image_url, input_image} OR an image-specific field existing
-// (image_url / input_image, plus the claude source.base64|url payload).
+// (image_url / input_image).
 func isImagePart(item gjson.Result) bool {
 	if !item.IsObject() {
 		return false
 	}
-	switch strings.ToLower(strings.TrimSpace(item.Get("type").String())) {
+	typ := strings.ToLower(strings.TrimSpace(item.Get("type").String()))
+	switch typ {
 	case "image", "image_url", "input_image":
 		return true
 	}
 	if item.Get("image_url").Exists() || item.Get("input_image").Exists() {
 		return true
+	}
+	// The claude source.base64|url payload only counts when the part's type is
+	// image or absent: a claude `document` block also uses source.base64|url
+	// (e.g. application/pdf) but is not an image and must not be replaced with
+	// an image placeholder.
+	if typ != "" {
+		return false
 	}
 	source := item.Get("source")
 	if source.IsObject() {
@@ -127,35 +135,6 @@ func isImagePart(item gjson.Result) bool {
 		}
 	}
 	return false
-}
-
-// imagePartSrc extracts a textual image reference (data URL / https URL) from
-// a located image part, for the future describe mode.
-func imagePartSrc(item gjson.Result) string {
-	if url := item.Get("image_url"); url.Exists() {
-		if url.IsObject() {
-			return url.Get("url").String()
-		}
-		return url.String()
-	}
-	if iu := item.Get("input_image"); iu.Exists() {
-		if iu.IsObject() {
-			return iu.Get("url").String()
-		}
-		return iu.String()
-	}
-	if u := item.Get("url"); u.Exists() {
-		return u.String()
-	}
-	if source := item.Get("source"); source.IsObject() {
-		if u := source.Get("url"); u.Exists() {
-			return u.String()
-		}
-		if data := source.Get("data"); data.Exists() {
-			return "data:" + source.Get("media_type").String() + ";base64," + data.String()
-		}
-	}
-	return ""
 }
 
 // collectOpenAIChatImages walks messages[].content[] image parts (openai chat).
@@ -179,7 +158,6 @@ func collectOpenAIChatImages(body []byte) []imageRef {
 			refs = append(refs, imageRef{
 				path: "messages." + strconv.Itoa(i) + ".content." + strconv.Itoa(j),
 				kind: imageTextOpenAI,
-				src:  imagePartSrc(parts[j]),
 			})
 		}
 	}
@@ -212,14 +190,12 @@ func collectOpenAIResponsesImages(body []byte) []imageRef {
 				refs = append(refs, imageRef{
 					path: "input." + strconv.Itoa(i) + ".content." + strconv.Itoa(j),
 					kind: imageTextResponses,
-					src:  imagePartSrc(parts[j]),
 				})
 			}
 		case "input_image":
 			refs = append(refs, imageRef{
 				path: "input." + strconv.Itoa(i),
 				kind: imageTextResponses,
-				src:  imagePartSrc(item),
 			})
 		case "function_call_output", "custom_tool_call_output":
 			output := item.Get("output")
@@ -234,7 +210,6 @@ func collectOpenAIResponsesImages(body []byte) []imageRef {
 				refs = append(refs, imageRef{
 					path: "input." + strconv.Itoa(i) + ".output." + strconv.Itoa(j),
 					kind: imageTextResponses,
-					src:  imagePartSrc(parts[j]),
 				})
 			}
 		}
@@ -271,7 +246,6 @@ func collectClaudeContent(parts []gjson.Result, base string, refs *[]imageRef) {
 			*refs = append(*refs, imageRef{
 				path: path,
 				kind: imageTextOpenAI,
-				src:  imagePartSrc(part),
 			})
 			continue
 		}

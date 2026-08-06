@@ -15,7 +15,7 @@ CLIProxyAPI 网关层 c-shared 插件的第三个 adapter。Codex/Claude 客户�
   - `collectImageParts(body, toFormat)`：按目标协议分发三种图像遍历器。
   - `isImagePart`：图像识别双判（type 名 `image`/`image_url`/`input_image` + 字段存在性 `image_url`/`input_image`/`source.base64|url`），复用 host `isOpenAIImageToolResultPart` 思路。
   - 三种遍历器：openai chat `messages[].content[]`；openai-response `message content[]` + 顶层独立 `input_image` item + `function_call_output/custom_tool_call_output.output[]`；claude `messages[].content[]` 递归 `tool_result.content[]`。
-  - `imageRef{path, kind, src}` 结构 + `imageTextPartRaw` 写回：openai/claude 用 `{"type":"text"}`，openai-response 用 `{"type":"input_text"}`。
+  - `imageRef{path, kind}` 结构 + `imageTextPartRaw` 写回：openai/claude 用 `{"type":"text"}`，openai-response 用 `{"type":"input_text"}`。
   - 结构不塌缩（content 数组保留其它文本），纯图消息变占位文本，幂等（二次执行 changed=false）。
 - `plugin/adapter/registry.go`：注册 `imageMessageAdapter{}`（顺序 reasoning → agent_message → image_message）。
 - `plugin/capabilities.go`：ConfigField 增 `image_message` 声明。
@@ -31,17 +31,23 @@ CLIProxyAPI 网关层 c-shared 插件的第三个 adapter。Codex/Claude 客户�
 - `docs/features/260807-image-adapter/260807-image-adapter.plan.md` 更新为"本期 strip、describe 下期"范围。
 - 本 summary + validation 文档。
 
-## 验证
+## Review 修复轮（条件准入 → 合入）
 
-- `go build ./...` 通过；`go test ./... -race` 37 passed；`go vet ./...` 通过；`CGO_ENABLED=1 go build -buildmode=c-shared` 产出 `bin/cpa-adapter.dll` 成功。
-- 实机验证按 leader 授权跳过，验证项汇总在 `260807-image-adapter.validation.md`，用户回电脑后补验。
+原 review（`260807-image-adapter.review.md`）结论"条件准入"，修复以下项（测试总数 37 → 41）：
+
+- **S1（必须修）**：`isImagePart` 的 `source.type∈{base64,url}` 双判会把 claude `document` 块误判为图像。已限定该双判仅对 `type=="image"` 或 type 缺失/空的 part 生效，`type=="document"` 等已知非图像类型显式排除。
+- **S2（必须修）**：新增 claude `document` + `source.base64` 回归测试，断言 changed=false、body 不变。
+- **S3（建议修，已补）**：新增同一 content 数组多图（含相邻）、responses input 多位置各含图两个用例。
+- **N1（必须处理）**：`plugin/capabilities.go` 插件 metadata `Version` 0.1.0 → 0.2.0，与提交/文档版本口径统一；`registry.json` description 补充 image_message 能力。
+- **N2（建议修）**：`imageRef` 去掉 `src` 字段并删除 `imagePartSrc`，strip 模式不再做无谓的 src 计算（describe 时再补提取）。
+- **N5（建议修）**：补 `function_call_output.output` 为 string 的用例，确认 string 输出不误伤、不报错。
 
 ## 关键设计决策
 
 - **不按 format 过滤**：图像可出现在三种目标协议，区别于前两个 adapter 的单一 format。`Applies` 只做 enabled + model allowlist/exclude。
 - **保守默认**：allowlist `deepseek*`（纯文本），exclude `gpt-*`/`claude-*`/`gemini-*`（视觉原生，防误伤）。
-- **遍历层为 describe 可复用**：`collectImageParts`/`isImagePart`/`imageTextPartRaw` 抽象为可复用结构，下期 describe 只加"调视觉模型"一步，不重写遍历层。
-- **占位不伪装**：占位文本明确"不支持视觉"，不伪造图像内容，与项目"不伪装明文"原则一致。
+- **遍历层为 describe 可复用**：`collectImageParts`/`isImagePart`/`imageTextPartRaw` 抽象为可复用结构，下期 describe 只加"调视觉模型"一步，不重写遍历层。strip 只收集 `imageRef{path,kind}`；describe 届时再补图像引用提取。
+- **占位不伪装**：占位文本明确"不支持视觉"，不伪造图像内容；document 等非图像内容绝不打图像占位，与项目"不伪装明文"原则一致。
 
 ## 风险与后续
 

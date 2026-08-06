@@ -2,6 +2,7 @@ package adapter
 
 import (
 	"encoding/json"
+	"strconv"
 	"strings"
 
 	"github.com/john-walks-slow/cpa-adapter/plugin/config"
@@ -68,7 +69,7 @@ func (a agentMessageAdapter) Apply(req pluginapi.RequestTransformRequest, cfg co
 		if err != nil {
 			return body, false, err
 		}
-		path := "input." + itoa(i)
+		path := "input." + strconv.Itoa(i)
 		updated, err := sjson.SetRawBytes(body, path, replacement)
 		if err != nil {
 			return body, false, err
@@ -112,6 +113,11 @@ func collectAgentMessageText(parts []gjson.Result) (string, bool) {
 				texts = append(texts, t)
 			}
 		}
+	}
+	// Trim trailing newlines on each segment before joining so adjacent
+	// input_text/encrypted_content parts don't produce double blank lines.
+	for i := range texts {
+		texts[i] = strings.TrimRight(texts[i], "\n")
 	}
 	return strings.Join(texts, "\n"), true
 }

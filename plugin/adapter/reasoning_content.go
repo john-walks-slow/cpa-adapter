@@ -1,6 +1,7 @@
 package adapter
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/john-walks-slow/cpa-adapter/plugin/config"
@@ -47,7 +48,10 @@ func (a reasoningContentAdapter) Apply(req pluginapi.RequestTransformRequest, cf
 				continue
 			}
 			r := msg.Get("reasoning_content")
-			if r.Exists() && strings.TrimSpace(r.String()) != "" {
+			if !r.Exists() || r.Type != gjson.String {
+				continue
+			}
+			if strings.TrimSpace(r.String()) != "" {
 				latestReasoning = r.String()
 			}
 		}
@@ -76,7 +80,7 @@ func (a reasoningContentAdapter) Apply(req pluginapi.RequestTransformRequest, cf
 		if strings.TrimSpace(value) == "" {
 			value = fallback
 		}
-		path := "messages." + itoa(i) + ".reasoning_content"
+		path := "messages." + strconv.Itoa(i) + ".reasoning_content"
 		updated, err := sjson.SetBytes(body, path, value)
 		if err != nil {
 			return body, false, err
@@ -87,26 +91,3 @@ func (a reasoningContentAdapter) Apply(req pluginapi.RequestTransformRequest, cf
 	return body, changed, nil
 }
 
-// itoa returns the decimal representation of a non-negative int without
-// pulling in strconv for a hot path.
-func itoa(i int) string {
-	if i == 0 {
-		return "0"
-	}
-	var buf [20]byte
-	pos := len(buf)
-	neg := i < 0
-	if neg {
-		i = -i
-	}
-	for i > 0 {
-		pos--
-		buf[pos] = byte('0' + i%10)
-		i /= 10
-	}
-	if neg {
-		pos--
-		buf[pos] = '-'
-	}
-	return string(buf[pos:])
-}

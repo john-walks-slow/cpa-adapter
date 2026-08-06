@@ -30,6 +30,7 @@ func pluginRegistration() registration {
 				{Name: "enabled", Type: pluginapi.ConfigFieldTypeBoolean, Description: "Master switch for all adapters."},
 				{Name: "reasoning_content", Type: pluginapi.ConfigFieldTypeObject, Description: "Adapter-1: DeepSeek reasoning_content fallback for tool-call turns."},
 				{Name: "agent_message", Type: pluginapi.ConfigFieldTypeObject, Description: "Adapter-2: Codex agent_message -> standard user message for third-party Responses providers."},
+				{Name: "image_message", Type: pluginapi.ConfigFieldTypeObject, Description: "Adapter-3: strip image parts for text-only upstream models."},
 			},
 		},
 		Capabilities: registrationCapability{

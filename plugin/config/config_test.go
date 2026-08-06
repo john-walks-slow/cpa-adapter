@@ -31,11 +31,20 @@ func TestLoadDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load(nil): %v", err)
 	}
-	if !cfg.Enabled || !cfg.ReasoningContent.Enabled || !cfg.AgentMessage.Enabled {
+	if !cfg.Enabled || !cfg.ReasoningContent.Enabled || !cfg.AgentMessage.Enabled || !cfg.ImageMessage.Enabled {
 		t.Errorf("defaults not enabled: %+v", cfg)
 	}
 	if cfg.ReasoningContent.Fallback != "[reasoning unavailable]" {
 		t.Errorf("unexpected fallback: %q", cfg.ReasoningContent.Fallback)
+	}
+	if !MatchesGlobs("deepseek-v4-flash", cfg.ImageMessage.Models) {
+		t.Errorf("image_message default models: %v", cfg.ImageMessage.Models)
+	}
+	if !MatchesGlobs("gpt-5", cfg.ImageMessage.ExcludeModels) {
+		t.Errorf("image_message default excludes: %v", cfg.ImageMessage.ExcludeModels)
+	}
+	if cfg.ImageMessage.Placeholder != "[image omitted: model does not support vision]" {
+		t.Errorf("unexpected placeholder: %q", cfg.ImageMessage.Placeholder)
 	}
 }
 
@@ -48,6 +57,10 @@ reasoning_content:
   fallback: ""
 agent_message:
   enabled: false
+image_message:
+  enabled: true
+  models: ["kimi*"]
+  placeholder: ""
 `)
 	cfg, err := Load(raw)
 	if err != nil {
@@ -61,5 +74,11 @@ agent_message:
 	}
 	if cfg.AgentMessage.Enabled {
 		t.Errorf("agent_message should be disabled")
+	}
+	if !MatchesGlobs("kimi-k2", cfg.ImageMessage.Models) {
+		t.Errorf("image_message model override not applied: %v", cfg.ImageMessage.Models)
+	}
+	if cfg.ImageMessage.Placeholder != "[image omitted: model does not support vision]" {
+		t.Errorf("empty image_message placeholder should default: %q", cfg.ImageMessage.Placeholder)
 	}
 }

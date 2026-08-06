@@ -15,3 +15,8 @@ plugins:
         models: ["deepseek*"]              # 第三方 Responses provider
         to_formats: ["openai-response"]
         exclude_models: ["gpt-*"]         # 排除 OpenAI 原生 endpoint，避免破坏 V2 加密通信
+      image_message:
+        enabled: true
+        models: ["deepseek*"]             # 不支持图像的模型 glob；空=不启用
+        exclude_models: ["gpt-*", "claude-*", "gemini-*"]  # 视觉原生模型，防误伤
+        placeholder: "[image omitted: model does not support vision]"

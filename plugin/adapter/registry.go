@@ -60,6 +60,7 @@ func NewRegistry() *Registry {
 		adapters: []adapter{
 			reasoningContentAdapter{},
 			agentMessageAdapter{},
+			imageMessageAdapter{},
 		},
 		counter: newCounter(),
 	}

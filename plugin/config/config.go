@@ -9,9 +9,10 @@ import (
 
 // Config is the plugin configuration parsed from config_yaml.
 type Config struct {
-	Enabled         bool             `yaml:"enabled"`
-	ReasoningContent ReasoningConfig `yaml:"reasoning_content"`
-	AgentMessage    AgentConfig      `yaml:"agent_message"`
+	Enabled          bool               `yaml:"enabled"`
+	ReasoningContent ReasoningConfig    `yaml:"reasoning_content"`
+	AgentMessage     AgentConfig        `yaml:"agent_message"`
+	ImageMessage     ImageMessageConfig `yaml:"image_message"`
 }
 
 // ReasoningConfig controls adapter-1 (DeepSeek reasoning_content fallback).
@@ -31,6 +32,14 @@ type AgentConfig struct {
 	ExcludeModels []string `yaml:"exclude_models"`
 }
 
+// ImageMessageConfig controls adapter-3 (strip image parts for text-only models).
+type ImageMessageConfig struct {
+	Enabled       bool     `yaml:"enabled"`
+	Models        []string `yaml:"models"`
+	ExcludeModels []string `yaml:"exclude_models"`
+	Placeholder   string   `yaml:"placeholder"`
+}
+
 // Default returns the built-in defaults applied when fields are unset.
 func Default() Config {
 	return Config{
@@ -48,6 +57,12 @@ func Default() Config {
 			ToFormats:     []string{"openai-response"},
 			ExcludeModels: []string{"gpt-*"},
 		},
+		ImageMessage: ImageMessageConfig{
+			Enabled:       true,
+			Models:        []string{"deepseek*"},
+			ExcludeModels: []string{"gpt-*", "claude-*", "gemini-*"},
+			Placeholder:   "[image omitted: model does not support vision]",
+		},
 	}
 }
 
@@ -62,6 +77,9 @@ func Load(raw []byte) (Config, error) {
 	}
 	if strings.TrimSpace(cfg.ReasoningContent.Fallback) == "" {
 		cfg.ReasoningContent.Fallback = Default().ReasoningContent.Fallback
+	}
+	if strings.TrimSpace(cfg.ImageMessage.Placeholder) == "" {
+		cfg.ImageMessage.Placeholder = Default().ImageMessage.Placeholder
 	}
 	return cfg, nil
 }
